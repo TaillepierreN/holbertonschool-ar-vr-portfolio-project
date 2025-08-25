@@ -175,8 +175,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   DebugMode: 0
   startSpawnDebug: 0
+  _radioGameplay: {fileID: 11400000, guid: 1a380cd7d54b23342a8b318ae7e67f93, type: 2}
   team: 0
-  nbrOfUnits: 3
+  nbrOfUnits: 4
   unitPrefab: {fileID: 0}
   SpawnPositions:
   - {fileID: 5572638282356299901}

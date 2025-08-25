@@ -30,7 +30,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 100, y: 0, z: 119}
-  m_LocalScale: {x: 25, y: 1, z: 30}
+  m_LocalScale: {x: 24.11575, y: 0.96463, z: 28.9389}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -66,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 0638085a3c89248289efdf0a9c60ae48, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -140,5 +140,5 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.16666667
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 23800000, guid: 37de2ad35eb04174aa5da808d5ccff24, type: 2}
+  m_NavMeshData: {fileID: 23800000, guid: a1199313b8f60104aa0152da6f5ab14b, type: 2}
   m_BuildHeightMesh: 0

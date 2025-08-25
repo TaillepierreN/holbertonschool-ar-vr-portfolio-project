@@ -1,107 +1,225 @@
 using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
+using System.Collections;
+using CT.Gameplay;
 
 public class RoundUIManager : MonoBehaviour
 {
+    [Header("Texts")]
     public TextMeshProUGUI roundText;
-
-    public float prepTime = 15f;
-    public float battleTime = 10f;
-    private float currentTime;
-
     public TextMeshProUGUI prepTimerText;
     public TextMeshProUGUI battleTimerText;
+    public TMP_Text postBattleText;
 
-    public GameObject endRoundButton;
+    [Header("Panels and buttons")]
+    [SerializeField] private GameObject _roundUI;
+
     public GameObject prepUI;
+    public GameObject augmentSelectionUI;
     public GameObject battleUI;
+    public GameObject postBattleUI;
+    public CanvasGroup resultGroup;
+    public GameObject endRoundButton;
+    public GameObject betweenRoundsPanel;
 
-    private enum Phase { Preparation, Combat }
-    private Phase currentPhase;
+    [Header("Player Stats")]
+    [SerializeField] Slider HPSliderP1;
+    [SerializeField] Text HPTextP1;
+    [SerializeField] Slider HPSliderP2;
+    [SerializeField] Text HPTextP2;
+    private int P1maxHP;
+    private int P2maxHP;
 
-    private int currentRound = 1;
-    private bool isFirstPrep = true;
+    [Header("Refs")]
+    [SerializeField] private Rd_Gameplay _radioGameplay;
+    [SerializeField] private TMP_Text creditsText;
+
+    private RoundManager _roundManager;
+    private int _currentRound = 1;
+    private Coroutine betweenRoundsRoutine;
+
+    void Awake()
+    {
+        _radioGameplay.SetRoundUIManager(this);
+    }
 
     void Start()
     {
-        StartPreparation();
+        _roundManager = _radioGameplay.RoundManager;
+
+        _roundManager.OnPhaseChanged += HandlePhaseChanged;
+        _roundManager.OnRoundChanged += HandleRoundChanged;
+        _roundManager.OnTimerTick += HandleTimerTick;
+
+        HandleRoundChanged(_roundManager.CurrentRound, _roundManager.CurrentPhase);
+        HandlePhaseChanged(_roundManager.CurrentPhase);
+        HandleTimerTick(_roundManager.TimeRemaining);
     }
 
-    void Update()
+    void OnDestroy()
     {
-        currentTime -= Time.deltaTime;
-
-        switch (currentPhase)
-        {
-            case Phase.Preparation:
-                UpdatePrepTimerUI();
-                if (currentTime <= 0f)
-                    StartCombat();
-                break;
-
-            case Phase.Combat:
-                UpdateBattleTimerUI();
-                if (currentTime <= 0f)
-                    StartPreparation();
-                break;
-        }
+        if (_roundManager == null)
+            return;
+        _roundManager.OnPhaseChanged -= HandlePhaseChanged;
+        _roundManager.OnRoundChanged -= HandleRoundChanged;
+        _roundManager.OnTimerTick -= HandleTimerTick;
     }
 
-    void UpdatePrepTimerUI()
+    public void ShowRoundUI()
     {
-        prepTimerText.text = Mathf.CeilToInt(currentTime).ToString();
-    }
-
-    void UpdateBattleTimerUI()
-    {
-        battleTimerText.text = Mathf.CeilToInt(currentTime).ToString();
+        _roundUI.SetActive(true);
     }
 
     public void OnEndRoundButton()
     {
-        StartCombat();
+        _roundManager.ForceEndPreparation();
     }
 
-    void StartPreparation()
+    public void OnSkipAugmentSelection()
     {
-        currentPhase = Phase.Preparation;
-        currentTime = prepTime;
+        augmentSelectionUI.SetActive(false);
+    }
 
-        if (!isFirstPrep)
+    private void HandlePhaseChanged(RoundPhase phase)
+    {
+        switch (phase)
         {
-            currentRound++;
+            case RoundPhase.Preparation:
+                prepUI.SetActive(true);
+                if (_currentRound % 2 == 0)
+                    augmentSelectionUI.SetActive(true);
+                postBattleUI.SetActive(false);
+                endRoundButton.SetActive(true);
+                resultGroup.alpha = 0;
+                break;
+
+            case RoundPhase.PostPreparation:
+                prepUI.SetActive(false);
+                endRoundButton.SetActive(false);
+                break;
+
+            case RoundPhase.Combat:
+                battleUI.SetActive(true);
+                break;
+
+            case RoundPhase.PostCombat:
+                battleUI.SetActive(false);
+                postBattleUI.SetActive(true);
+                StartCoroutine(ShowResult());
+                break;
+        }
+    }
+
+    private void HandleRoundChanged(int round, RoundPhase phase)
+    {
+        if (roundText != null)
+            roundText.text = $"Round {round} - {phase}";
+        _currentRound = round;
+    }
+
+    private void HandleTimerTick(float TimeRemaining)
+    {
+        int seconds = Mathf.CeilToInt(TimeRemaining);
+
+        switch (_roundManager.CurrentPhase)
+        {
+            case RoundPhase.Preparation:
+                if (prepTimerText)
+                {
+                    prepTimerText.gameObject.SetActive(true);
+                    prepTimerText.text = seconds.ToString();
+                }
+                if (battleTimerText) battleTimerText.gameObject.SetActive(false);
+                break;
+
+            case RoundPhase.Combat:
+                if (battleTimerText)
+                {
+                    battleTimerText.gameObject.SetActive(true);
+                    battleTimerText.text = seconds.ToString();
+                }
+                if (prepTimerText) prepTimerText.gameObject.SetActive(false);
+                break;
+
+            case RoundPhase.PostPreparation:
+            case RoundPhase.PostCombat:
+                if (betweenRoundsRoutine != null)
+                    StopCoroutine(betweenRoundsRoutine);
+
+                betweenRoundsRoutine = StartCoroutine(ShowBetweenRoundsPanel(1f));
+
+                if (battleTimerText)
+                {
+                    battleTimerText.gameObject.SetActive(true);
+                    battleTimerText.text = seconds.ToString();
+                }
+                if (prepTimerText) prepTimerText.gameObject.SetActive(false);
+                break;
+        }
+    }
+
+    private IEnumerator ShowBetweenRoundsPanel(float duration)
+    {
+        if (betweenRoundsPanel)
+        {
+            betweenRoundsPanel.SetActive(true);
+            yield return new WaitForSeconds(duration);
+            betweenRoundsPanel.SetActive(false);
+        }
+    }
+
+    public void SetPlayerHp(int playerHp)
+    {
+        HPSliderP1.maxValue = playerHp;
+        HPSliderP1.value = playerHp;
+        HPSliderP2.maxValue = playerHp;
+        HPSliderP2.value = playerHp;
+        HPTextP1.text = $"{playerHp}/{playerHp}";
+        HPTextP2.text = $"{playerHp}/{playerHp}";
+        P1maxHP = P2maxHP = playerHp;
+    }
+
+    public void UpdatePlayerHp(int player, int playerHp)
+    {
+        if (player == 1)
+        {
+            HPSliderP1.value = playerHp;
+            HPTextP1.text = $"{playerHp}/{P1maxHP}";
         }
         else
         {
-            isFirstPrep = false;
+            HPSliderP2.value = playerHp;
+            HPTextP2.text = $"{playerHp}/{P2maxHP}";
         }
-
-        UpdateRoundText();
-
-        prepUI.SetActive(true);
-        battleUI.SetActive(false);
-        endRoundButton.SetActive(true);
-
-        Debug.Log($"Preparation Started! Round {currentRound}");
     }
 
-    void StartCombat()
+    public void UpdateCreditsUI(int playerCred)
     {
-        currentPhase = Phase.Combat;
-        currentTime = battleTime;
-
-        UpdateRoundText();
-
-        prepUI.SetActive(false);
-        battleUI.SetActive(true);
-        endRoundButton.SetActive(false);
-
-        Debug.Log($"Combat Started! Round {currentRound}");
+        if (creditsText != null)
+            creditsText.text = playerCred.ToString();
     }
 
-    private void UpdateRoundText()
+    public void RoundResult(int winningPlayer)
     {
-        roundText.text = $"Round {currentRound} - {currentPhase}";
+        if (winningPlayer == 1)
+            postBattleText.text = "Round Won";
+        else if (winningPlayer == 2)
+            postBattleText.text = "Round Lost";
+        else
+            postBattleText.text = "Draw";
+    }
+
+    private IEnumerator ShowResult()
+    {
+        float start = resultGroup.alpha;
+        float time = 0f;
+        while (time < 2f)
+        {
+            time += Time.unscaledDeltaTime;
+            resultGroup.alpha = Mathf.Lerp(start, 1, time / 2f);
+            yield return null;
+        }
+        resultGroup.alpha = 1;
     }
 }
